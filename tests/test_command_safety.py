@@ -1,5 +1,6 @@
 """Unit + guard: no command injection paths (CWE-78). Hooks are allow-listed, inputs validated, argv lists only."""
 import ast
+import importlib
 import os
 import stat
 import tempfile
@@ -7,9 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from media_pipeline.stages import dispatch as dispatch_mod
 from media_pipeline.stages import reference_cleanup as rc
 from media_pipeline.stages.dispatch import dispatch
+
+dispatch_mod = importlib.import_module("media_pipeline.stages.dispatch")
 
 PKG = Path(__file__).resolve().parent.parent / "media_pipeline"
 

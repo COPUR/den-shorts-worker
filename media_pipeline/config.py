@@ -37,6 +37,7 @@ class Settings:
     render_hook: Optional[str]
     female_ref: Optional[Path]
     assets_manifest: Optional[Path]
+    hook_dir: Optional[Path] = None
 
 
 def _get(source: Mapping[str, str], key: str) -> str:
@@ -70,6 +71,7 @@ def load_settings(environ: Optional[Mapping[str, str]] = None) -> Settings:
         render_hook=_get(source, "MEDIA_PIPELINE_RENDER_HOOK") or None,
         female_ref=_optional_path(source, "DEN_MEDIA_FEMALE_REF"),
         assets_manifest=_optional_path(source, "DEN_MEDIA_ASSETS_MANIFEST"),
+        hook_dir=_optional_path(source, "MEDIA_PIPELINE_HOOK_DIR"),
     )
 
 

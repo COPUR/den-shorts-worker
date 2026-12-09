@@ -1,14 +1,40 @@
 from __future__ import annotations
-import json, shutil, subprocess
+import json, os, shutil, stat, subprocess
 from pathlib import Path
+from typing import Optional
 
-from ..config import load_settings
+from ..config import load_settings, safe_run_id
+
+
+def _resolve_hook(hook: str, hook_dir: Optional[Path]) -> Path:
+    """Allow-list check for an operator-configured hook. Hooks are POSIX sh scripts run with argv only."""
+    path = Path(hook)
+    if not path.is_absolute():
+        raise ValueError("hook must be an absolute path")
+    path = path.resolve()
+    if not path.is_file() or not os.access(path, os.X_OK):
+        raise ValueError("hook must be an executable file")
+    if path.stat().st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise ValueError("hook must not be writable by group or others")
+    if hook_dir is not None and hook_dir.resolve() not in path.parents:
+        raise ValueError("hook must live inside MEDIA_PIPELINE_HOOK_DIR")
+    return path
+
+
+def _run_hook(kind: str, hook: str, work: Path, run_id: str) -> dict:
+    script = _resolve_hook(hook, load_settings().hook_dir)
+    # Fixed interpreter, argv list, no shell parsing: work and run_id reach the hook as $1 and $2 verbatim.
+    proc = subprocess.run(["/bin/sh", str(script), str(work), safe_run_id(run_id)], check=False, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr[-500:] or f"{kind} hook failed")
+    return json.loads(proc.stdout.strip().splitlines()[-1])
 
 def _settings_feature(settings: dict, path: str) -> dict:
     domain, screen, feature = path.split(".")
     return (((settings.get("domains") or {}).get(domain) or {}).get("screens") or {}).get(screen, {}).get("features", {}).get(feature) or {}
 
 def dispatch(stage: str, *, run_id: str, work: Path, settings: dict, seed: str) -> dict:
+    safe_run_id(run_id)
     fn = STAGES.get(stage)
     if not fn:
         raise ValueError(f"unknown stage {stage}")
@@ -44,10 +70,7 @@ def stage_reference_cleanup(*, run_id: str, work: Path, settings: dict, seed: st
 def stage_tts(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
     hook = load_settings().tts_hook
     if hook:
-        proc = subprocess.run([hook, str(work), run_id], check=False, capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise RuntimeError(proc.stderr[-500:] or "tts hook failed")
-        return json.loads(proc.stdout.strip().splitlines()[-1])
+        return _run_hook("tts", hook, work, run_id)
     # Default: record the request; the in-repo hook (media_pipeline.tts_hook) is used in live runs.
     marker = work / "tts_requested.json"
     marker.write_text(json.dumps({"run_id": run_id, "awaiting": "tts_hook"}))
@@ -75,10 +98,7 @@ def stage_assets(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
 def stage_render(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
     hook = load_settings().render_hook
     if hook:
-        proc = subprocess.run([hook, str(work), run_id], check=False, capture_output=True, text=True)
-        if proc.returncode != 0:
-            raise RuntimeError(proc.stderr[-500:] or "render hook failed")
-        return json.loads(proc.stdout.strip().splitlines()[-1])
+        return _run_hook("render", hook, work, run_id)
     # If a previous hook already placed the v2 file, surface it.
     for candidate in (work / "den_tesla_fsd_eu_shorts_v2.mp4", work / "out" / "den_tesla_fsd_eu_shorts_v2.mp4"):
         if candidate.exists():

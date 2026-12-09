@@ -32,7 +32,8 @@ Every variable is loaded, defaulted and validated in one place: `media_pipeline/
 | `MEDIA_PIPELINE_WORK` | system temp dir (dev/test only) | run store and per-run working directories. It is required in prod. |
 | `MEDIA_PIPELINE_FIXTURE` | bundled `fixtures/tesla_fsd_eu.json` | story fixture for the `news` stage |
 | `DEN_MEDIA_FEMALE_REF` | none | consented local voice reference. It is never committed. |
-| `MEDIA_PIPELINE_TTS_HOOK`, `MEDIA_PIPELINE_RENDER_HOOK` | none | executables that receive `<work> <runId>` and print JSON |
+| `MEDIA_PIPELINE_TTS_HOOK`, `MEDIA_PIPELINE_RENDER_HOOK` | none | absolute paths to POSIX `sh` hook scripts. Each is run as `/bin/sh <hook> <work> <runId>` with no shell parsing and must print JSON. A hook must be an executable regular file that is not writable by group or others. |
+| `MEDIA_PIPELINE_HOOK_DIR` | none | optional allow-listed directory. When it is set, hooks outside it are rejected. |
 | `DEN_MEDIA_ASSETS_MANIFEST` | none | licensed asset manifest (JSONL) |
 
 Secrets, keys, tokens and `.env` files are gitignored. See `.env.example`.
@@ -48,3 +49,9 @@ PYTHONPATH=. .venv/bin/python -m coverage run --branch --source=media_pipeline -
 ```
 
 The tests cover three levels: unit (`test_config`, `test_stage_units`, `test_stages`), functional (`test_cli_functional`) and integration (`test_httpapi_contract`, a real HTTP server). CI runs on the free self-hosted Mac runner (`copur-free`), and the build fails if branch coverage drops below the gate or the test count drops below `tests/MIN_TEST_COUNT`.
+
+## Command-execution safety (CWE-78)
+- Every `subprocess.run` call uses an argv list with a literal executable (`ffmpeg`, `demucs`, `deepFilter`, `/bin/sh`). `shell=True` is never used. `tests/test_command_safety.py` enforces this with an AST check.
+- `runId` is validated (`^[A-Za-z0-9_-]{1,128}$`) before any stage runs.
+- Hook paths are checked against the allow-list. Audio settings that reach ffmpeg filter strings are bounded or allow-listed (`highpass_hz`, `vocal_separator`, `denoise`).
+- foxguard v0.14.3 reports 0 critical and 0 high findings on this repo. The two low findings are in test code.

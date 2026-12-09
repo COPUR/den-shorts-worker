@@ -3,12 +3,41 @@ from __future__ import annotations
 import shutil, subprocess, json
 from pathlib import Path
 
-def _run(cmd: list[str]) -> None:
-    subprocess.run(cmd, check=True, capture_output=True)
+VOCAL_SEPARATORS = ("htdemucs", "none")
+DENOISE_STEPS = ("deepfilternet", "afftdn")
+
+
+def highpass_hz(cfg: dict) -> int:
+    """Allow-listed, bounded high-pass cut-off (it is interpolated into an ffmpeg filter string)."""
+    value = cfg.get("highpass_hz", 80)
+    if value is None or value == "":
+        return 80
+    if isinstance(value, bool) or not (isinstance(value, int) or (isinstance(value, str) and value.isdigit())):
+        raise ValueError("highpass_hz must be an integer")
+    hz = int(value)
+    if not 20 <= hz <= 1000:
+        raise ValueError("highpass_hz must be between 20 and 1000")
+    return hz
+
+
+def vocal_separator(cfg: dict) -> str:
+    value = cfg.get("vocal_separator") or "htdemucs"
+    if value not in VOCAL_SEPARATORS:
+        raise ValueError(f"vocal_separator must be one of {VOCAL_SEPARATORS}")
+    return value
+
+
+def denoise_steps(cfg: dict) -> list[str]:
+    steps = list(cfg.get("denoise") or [])
+    unknown = [s for s in steps if s not in DENOISE_STEPS]
+    if unknown:
+        raise ValueError(f"denoise steps must be in {DENOISE_STEPS}")
+    return steps
+
 
 def _ffmpeg_wav(src: Path, dest: Path, af: str) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    _run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vn", "-ac", "1", "-ar", "48000", "-af", af, "-c:a", "pcm_f32le", str(dest)])
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vn", "-ac", "1", "-ar", "48000", "-af", af, "-c:a", "pcm_f32le", str(dest)], check=True, capture_output=True)
 
 def clean_reference(source: Path, out_dir: Path, cfg: dict) -> tuple[Path, str, list[str]]:
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -22,13 +51,15 @@ def clean_reference(source: Path, out_dir: Path, cfg: dict) -> tuple[Path, str, 
         tools.append("ffmpeg-resample")
 
     vocals = out_dir / "female_vocals.wav"
-    highpass = int(cfg.get("highpass_hz") or 80)
+    highpass = highpass_hz(cfg)
+    separator = vocal_separator(cfg)
+    denoise = denoise_steps(cfg)
     used_demucs = False
-    if (cfg.get("vocal_separator") or "htdemucs") == "htdemucs" and shutil.which("demucs"):
+    if separator == "htdemucs" and shutil.which("demucs"):
         dest = out_dir / "demucs"
         dest.mkdir(exist_ok=True)
         try:
-            _run(["demucs", "-n", "htdemucs", "--two-stems", "vocals", "-o", str(dest), str(work)])
+            subprocess.run(["demucs", "-n", "htdemucs", "--two-stems", "vocals", "-o", str(dest), str(work)], check=True, capture_output=True)
             found = list(dest.rglob("vocals.wav"))
             if found:
                 _ffmpeg_wav(found[0], vocals, f"highpass=f={highpass}")
@@ -42,12 +73,11 @@ def clean_reference(source: Path, out_dir: Path, cfg: dict) -> tuple[Path, str, 
         tools.append("ffmpeg-afftdn-gate-fallback")
 
     cleaned = out_dir / "female_clean.wav"
-    denoise = cfg.get("denoise") or []
     if "deepfilternet" in denoise:
         try:
             import importlib
             importlib.import_module("df")
-            _run(["deepFilter", str(vocals), "-o", str(out_dir)])
+            subprocess.run(["deepFilter", str(vocals), "-o", str(out_dir)], check=True, capture_output=True)
             cand = next(out_dir.glob("*DeepFilter*"), None) or next(out_dir.glob("*enhanced*"), None)
             if cand:
                 _ffmpeg_wav(cand, cleaned, f"highpass=f={highpass},loudnorm=I=-20:TP=-3:LRA=11")
