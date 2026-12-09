@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit + functional + integration (coverage gate)
+    # Free-only CI: private repo runs on the Mac self-hosted runner pool (no paid minutes).
+    runs-on: [self-hosted, linux, copur-free]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install test tooling (pinned)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r requirements-dev.txt
+      - name: Test with branch coverage (no exclusions)
+        env:
+          PYTHONPATH: .
+        run: |
+          .venv/bin/python -m coverage run --branch --source=media_pipeline -m unittest discover -s tests -v
+          .venv/bin/python -m coverage report -m --fail-under="${COVERAGE_MIN:-75}"
+      - name: Test count must not drop
+        env:
+          PYTHONPATH: .
+        run: |
+          count=$(.venv/bin/python -m unittest discover -s tests 2>&1 | sed -n 's/^Ran \([0-9]*\) tests.*/\1/p')
+          min=$(cat tests/MIN_TEST_COUNT)
+          echo "tests=$count min=$min"
+          [ "$count" -ge "$min" ]

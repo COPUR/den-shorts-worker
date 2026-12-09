@@ -1,0 +1,25 @@
+{
+  "id": "tesla-fsd-eu",
+  "sources": [
+    {"name": "RDW", "url": "https://www.rdw.nl/over-rdw/nieuws/2026/tesla-rijhulpsysteem-krijgt-update"},
+    {"name": "France Transport Ministry", "date": "2026-12-04"}
+  ],
+  "facts": {
+    "france_vote": "Fransa, 15 Aralık AB oylamasında evet diyeceğini açıkladı",
+    "rdw_approval": "Hollanda RDW 10 Nisan 2026 geçici onay",
+    "driver_responsible": true,
+    "turkey_approved": false
+  },
+  "dialogue": [
+    {"role": "questioner", "theme": "vote", "optional": false, "text": "Avrupa'dan müjdeli bir haber var."},
+    {"role": "anchor", "theme": "vote", "optional": false, "head": "15 Aralık'ta AB oylaması", "sub": ["Fransa: 'Evet' oyu verecek", "Açıklama: 4 Aralık"], "text": "Fransa, on beş Aralık'taki Avrupa Birliği oylamasında Tesla FSD Denetimli'ye evet diyeceğini açıkladı!"},
+    {"role": "questioner", "theme": "title", "optional": false, "text": "Peki bu tam otonom sürüş mü?"},
+    {"role": "anchor", "theme": "title", "optional": false, "head": "Tesla Destekli Sürüş", "sub": ["FSD (Denetimli)'nin Avrupa adı", "Otonom değil; sürücü sorumlu"], "text": "Avrupa'daki adı Tesla Destekli Sürüş. Sürücü her an sorumlu kalıyor."},
+    {"role": "questioner", "theme": "approval", "optional": false, "text": "Şu an nerede onaylı?"},
+    {"role": "anchor", "theme": "approval", "optional": false, "head": "Hollanda: RDW onayı", "sub": ["10 Nisan 2026, geçici onay", "HW4 ve üzeri, kablosuz güncelleme"], "text": "Hollanda'da RDW, on Nisan'da geçici onay verdi."},
+    {"role": "questioner", "theme": "threshold", "optional": false, "text": "Oylama nasıl geçecek?"},
+    {"role": "anchor", "theme": "threshold", "optional": false, "head": "Kabul eşiği", "sub": ["27 üyeden en az 15'i", "ve AB nüfusunun %65'i"], "text": "Yirmi yedi üyeden en az on beşi ve nüfusun yüzde altmış beşi gerekiyor."},
+    {"role": "questioner", "theme": "turkiye", "optional": false, "text": "Ya Türkiye?"},
+    {"role": "anchor", "theme": "turkiye", "optional": false, "head": "Türkiye için", "sub": ["Henüz onaylı ülkeler arasında değil", "Açıklanmış bir tarih yok"], "text": "Türkiye henüz onaylı ülkeler arasında değil, bir tarih de yok. Gözler şimdi on beş Aralık'ta!"}
+  ]
+}

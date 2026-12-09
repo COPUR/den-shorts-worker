@@ -1,0 +1,47 @@
+# Secrets, env files, keys and tokens: never commit
+.env
+.env.*
+!.env.example
+*.env
+**/tokens.env
+**/*.tokens
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.keychain*
+credentials*.json
+secrets/
+
+# Python build output and caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Media run artefacts and voice samples (consented references stay local)
+.runtime/
+work/
+runs/
+*.wav
+*.mp3
+*.mp4
+*.mov
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
