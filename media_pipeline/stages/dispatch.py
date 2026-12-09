@@ -1,8 +1,8 @@
 from __future__ import annotations
-import json, os, shutil, subprocess
+import json, shutil, subprocess
 from pathlib import Path
 
-FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "tesla_fsd_eu.json"
+from ..config import load_settings
 
 def _settings_feature(settings: dict, path: str) -> dict:
     domain, screen, feature = path.split(".")
@@ -15,7 +15,7 @@ def dispatch(stage: str, *, run_id: str, work: Path, settings: dict, seed: str) 
     return fn(run_id=run_id, work=work, settings=settings, seed=seed)
 
 def stage_news(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
-    src = Path(os.environ.get("MEDIA_PIPELINE_FIXTURE", str(FIXTURE)))
+    src = load_settings().fixture
     if seed != "tesla-fsd-eu" and not src.exists():
         raise FileNotFoundError(f"no fixture for seed {seed}")
     data = json.loads(src.read_text())
@@ -35,18 +35,14 @@ def stage_script(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
 def stage_reference_cleanup(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
     from .reference_cleanup import clean_reference
     cfg = _settings_feature(settings, "media.voice.reference_cleanup")
-    source = Path(os.environ.get("DEN_MEDIA_FEMALE_REF", "")).expanduser()
-    if not source.exists():
-        # Allowed fallback: a previously prepared local wav already on the machine (not committed).
-        alt = Path.home() / "grok-handover/den-x-test/voice/prep/female_sample_clean48.wav"
-        source = alt if alt.exists() else source
-    if not source.exists():
+    source = load_settings().female_ref
+    if source is None or not source.exists():
         raise FileNotFoundError("DEN_MEDIA_FEMALE_REF is not set or the file is missing")
     cleaned, transcript, tools = clean_reference(source, work / "refs", cfg)
     return {"ok": True, "cleaned": str(cleaned), "transcript": transcript, "tools": tools, "source": str(source)}
 
 def stage_tts(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
-    hook = os.environ.get("MEDIA_PIPELINE_TTS_HOOK")
+    hook = load_settings().tts_hook
     if hook:
         proc = subprocess.run([hook, str(work), run_id], check=False, capture_output=True, text=True)
         if proc.returncode != 0:
@@ -67,9 +63,9 @@ def stage_audio_qa(*, run_id: str, work: Path, settings: dict, seed: str) -> dic
 
 def stage_assets(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
     # Prefer existing licensed manifest; do not scrape if rate-limited.
-    manifest_src = Path(os.environ.get("DEN_MEDIA_ASSETS_MANIFEST", str(Path.home() / "grok-handover/den-x-test/assets_manifest.jsonl")))
+    manifest_src = load_settings().assets_manifest
     dest = work / "assets_manifest.jsonl"
-    if manifest_src.exists():
+    if manifest_src is not None and manifest_src.exists():
         shutil.copy(manifest_src, dest)
         lines = [l for l in dest.read_text().splitlines() if l.strip()]
         return {"ok": True, "count": len(lines), "source": "existing_licensed_manifest", "path": str(dest)}
@@ -77,7 +73,7 @@ def stage_assets(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
     return {"ok": True, "count": 0, "source": "none", "path": str(dest)}
 
 def stage_render(*, run_id: str, work: Path, settings: dict, seed: str) -> dict:
-    hook = os.environ.get("MEDIA_PIPELINE_RENDER_HOOK")
+    hook = load_settings().render_hook
     if hook:
         proc = subprocess.run([hook, str(work), run_id], check=False, capture_output=True, text=True)
         if proc.returncode != 0:

@@ -22,11 +22,15 @@ The stages are `news`, `script_dialogue`, `reference_cleanup`, `tts_two_speaker`
 
 ## Configuration (twelve-factor, env only)
 
+Every variable is loaded, defaulted and validated in one place: `media_pipeline/config.py` (`load_settings()`). No other module reads the environment. A missing or invalid value raises `ConfigError` at startup.
+
 | Variable | Default | Meaning |
 |---|---|---|
-| `MEDIA_PIPELINE_HOST` | loopback (dev only) | bind address. Set it explicitly anywhere shared. |
+| `MEDIA_PIPELINE_ENV` | `dev` | `dev`, `test` or `prod`. In `prod`, `MEDIA_PIPELINE_HOST` and `MEDIA_PIPELINE_WORK` are **required**. |
+| `MEDIA_PIPELINE_HOST` | loopback (dev/test only) | bind address. It is required in prod. |
 | `MEDIA_PIPELINE_PORT` | `8010` | bind port (1-65535) |
-| `MEDIA_PIPELINE_WORK` | system temp dir | run store and per-run working directories |
+| `MEDIA_PIPELINE_WORK` | system temp dir (dev/test only) | run store and per-run working directories. It is required in prod. |
+| `MEDIA_PIPELINE_FIXTURE` | bundled `fixtures/tesla_fsd_eu.json` | story fixture for the `news` stage |
 | `DEN_MEDIA_FEMALE_REF` | none | consented local voice reference. It is never committed. |
 | `MEDIA_PIPELINE_TTS_HOOK`, `MEDIA_PIPELINE_RENDER_HOOK` | none | executables that receive `<work> <runId>` and print JSON |
 | `DEN_MEDIA_ASSETS_MANIFEST` | none | licensed asset manifest (JSONL) |
