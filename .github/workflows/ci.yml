@@ -16,8 +16,8 @@ concurrency:
 jobs:
   test:
     name: Unit + functional + integration (coverage gate)
-    # Free-only CI: private repo runs on the Mac self-hosted runner pool (no paid minutes).
-    runs-on: [self-hosted, linux, copur-free]
+    # Free-only CI: public repos run on free GitHub-hosted ubuntu-latest; private repos restore free self-hosted copur-free.
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux","copur-free"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Checkout
